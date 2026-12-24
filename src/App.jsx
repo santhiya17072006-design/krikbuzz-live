@@ -2,7 +2,11 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 
-const API = 'http://localhost:5000'
+// Local development and production API support
+const API = import.meta.env.VITE_API_URL || 'http://localhost:5000'
+
+// Automatically use ws:// locally and wss:// in production
+const WS_URL = API.replace(/^http/, 'ws')
 
 function App() {
   const [activeTab, setActiveTab] = useState('Live')
@@ -220,7 +224,8 @@ function App() {
 
     loadMatch()
 
-    socket = new WebSocket('ws://localhost:5000')
+    // Production-ready WebSocket URL
+    socket = new WebSocket(WS_URL)
 
     socket.onopen = () => {
       if (isMounted) setConnection('Connected')
