@@ -1,4 +1,4 @@
-
+﻿
 require('dotenv').config();
 
 const express = require('express');
@@ -123,6 +123,18 @@ db.exec(`
     password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS match_balls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    ball_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(match_id, seq)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_match_balls_match_seq
+  ON match_balls(match_id, seq);
 `);
 
 console.log('SQLite users, predictions, chat and match tables are ready.');
@@ -362,6 +374,8 @@ function getLastMatchNumber() {
     SELECT match_id FROM chat_messages
     UNION
     SELECT match_id FROM matches
+    UNION
+    SELECT match_id FROM match_balls
   `).all();
 
   let highest = 0;
@@ -463,6 +477,21 @@ function broadcast() {
 
   wss.clients.forEach(client => {
     if (client.readyState === 1) {
+      client.matchId = match.id;
+      client.send(data);
+    }
+  });
+}
+
+function broadcastBall(ball) {
+  const data = JSON.stringify({
+    ...match,
+    type: 'ball',
+    ball
+  });
+
+  wss.clients.forEach(client => {
+    if (client.readyState === 1 && client.matchId === match.id) {
       client.send(data);
     }
   });
@@ -521,7 +550,7 @@ function finishMatch(winner) {
 
   match.feed = [
     {
-      value: '🏆',
+      value: 'ðŸ†',
       title: `${winner} won the match!`,
       description: `Match completed. Winner: ${winner}.`
     },
@@ -554,16 +583,35 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/health', (req, res) => {
+app.get('/api/matches', (req, res) => {
   res.json({
-    success: true,
-    status: 'healthy'
+    matches: [match]
   });
 });
-
 // =====================================
 // CURRENT MATCH
 // =====================================
+
+app.get('/api/matches/:id/balls', (req, res) => {
+  const matchId = req.params.id;
+  const parsedSince = Number.parseInt(req.query.since, 10);
+  const since = Number.isFinite(parsedSince) && parsedSince >= 0
+    ? parsedSince
+    : 0;
+
+  const rows = db.prepare(`
+    SELECT seq, ball_json AS ball
+    FROM match_balls
+    WHERE match_id = ? AND seq > ?
+    ORDER BY seq ASC
+  `).all(matchId, since);
+
+  res.json({
+    success: true,
+    matchId,
+    balls: rows.map(row => JSON.parse(row.ball))
+  });
+});
 
 app.get('/api/match', (req, res) => {
   res.json(match);
@@ -1022,11 +1070,39 @@ app.get('/api/leaderboard', (req, res) => {
 // WEBSOCKET
 // =====================================
 
-wss.on('connection', socket => {
+wss.on('connection', (socket, request) => {
+  const requestUrl = new URL(request.url, 'http://localhost');
+  const requestedMatchId = requestUrl.searchParams.get('matchId');
+  const parsedSince = Number.parseInt(
+    requestUrl.searchParams.get('since') || '0',
+    10
+  );
+
+  const since = Number.isFinite(parsedSince) && parsedSince >= 0
+    ? parsedSince
+    : 0;
+
+  socket.matchId = requestedMatchId || match.id;
+
   socket.send(JSON.stringify({
     ...match,
     chatMessages: getChatMessages(match.id)
   }));
+
+  const previousBalls = db.prepare(`
+    SELECT ball_json AS ball
+    FROM match_balls
+    WHERE match_id = ? AND seq > ?
+    ORDER BY seq ASC
+  `).all(socket.matchId, since);
+
+  previousBalls.forEach(row => {
+    socket.send(JSON.stringify({
+      ...match,
+      type: 'ball',
+      ball: JSON.parse(row.ball)
+    }));
+  });
 });
 
 // =====================================
@@ -1042,6 +1118,7 @@ setInterval(() => {
   const nextBall = match.balls + 1;
 
   const ball = {
+    seq: nextBall,
     value: result.wicket ? 'W' : String(result.runs),
     runs: result.runs,
     wicket: result.wicket,
@@ -1058,6 +1135,18 @@ setInterval(() => {
 
   match.balls = nextBall;
 
+  db.prepare(`
+    INSERT OR REPLACE INTO match_balls (
+      match_id, seq, ball_json, created_at
+    )
+    VALUES (?, ?, ?, ?)
+  `).run(
+    match.id,
+    ball.seq,
+    JSON.stringify(ball),
+    new Date().toISOString()
+  );
+
   const currentOverStart =
     Math.floor((match.balls - 1) / 6) * 6;
 
@@ -1073,6 +1162,8 @@ setInterval(() => {
     ball,
     ...match.feed
   ].slice(0, 10);
+
+  broadcastBall(ball);
 
   if (match.runs >= match.target) {
     broadcast();
@@ -1126,3 +1217,4 @@ server.listen(PORT, '0.0.0.0', () => {
 
   console.log('JWT authentication is enabled.');
 });
+

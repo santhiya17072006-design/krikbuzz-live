@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -26,6 +26,7 @@ function App() {
   })
 
   const [connection, setConnection] = useState('Connecting...')
+  const [ballHistory, setBallHistory] = useState([])
   const [prediction, setPrediction] = useState('')
   const [predictionMessage, setPredictionMessage] = useState('')
   const [predictionSaving, setPredictionSaving] = useState(false)
@@ -111,7 +112,7 @@ function App() {
         if (active) {
           setCurrentUser(data.user)
         }
-      } catch (error) {
+      } catch {
         if (active) {
           localStorage.removeItem('krikbuzz_token')
           setAuthToken('')
@@ -224,7 +225,6 @@ function App() {
 
     loadMatch()
 
-    // Production-ready WebSocket URL
     socket = new WebSocket(WS_URL)
 
     socket.onopen = () => {
@@ -270,6 +270,48 @@ function App() {
       if (socket) socket.close()
     }
   }, [])
+
+  // Load and refresh complete ball history for the current match
+  useEffect(() => {
+    if (!liveScore.id) return
+
+    let cancelled = false
+
+    const loadBallHistory = async () => {
+      try {
+        const response = await fetch(
+          `${API}/api/matches/${liveScore.id}/balls?since=0`
+        )
+
+        if (!response.ok) {
+          throw new Error('Ball history API failed')
+        }
+
+        const data = await response.json()
+
+        if (!cancelled) {
+          setBallHistory(
+            Array.isArray(data.balls) ? data.balls : []
+          )
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Ball history error:', error)
+        }
+      }
+    }
+
+    // Load immediately
+    loadBallHistory()
+
+    // Refresh history every 3 seconds
+    const intervalId = setInterval(loadBallHistory, 3000)
+
+    return () => {
+      cancelled = true
+      clearInterval(intervalId)
+    }
+  }, [liveScore.id])
 
   // Load chat messages
   useEffect(() => {
@@ -426,7 +468,6 @@ function App() {
       }
     }
 
-    setLeaderboardLoading(true)
     loadLeaderboard()
 
     const refreshInterval = setInterval(loadLeaderboard, 3000)
@@ -789,9 +830,38 @@ function App() {
                 <p>Balls Remaining: {ballsLeft}</p>
                 <p>Runs Required: {runsNeeded}</p>
                 <p>Match Status: {liveScore.status}</p>
+
                 {liveScore.winner && (
                   <h3>🏆 Winner: {liveScore.winner}</h3>
                 )}
+
+                <hr />
+
+                <h3>Complete Ball History</h3>
+                <p>Match ID: {liveScore.id}</p>
+                <p>Total Balls Recorded: {ballHistory.length}</p>
+
+                {ballHistory.length > 0 ? (
+                  ballHistory.map((ball, index) => (
+                    <div
+                      className="feed-item"
+                      key={ball.seq ?? `${ball.over}-${index}`}
+                    >
+                      <b className={`run ${String(ball.value) === '4' ? 'four' : ''} ${String(ball.value) === '6' ? 'six' : ''}`}>
+                        {ball.value}
+                      </b>
+                      <div>
+                        <strong>{ball.title || `Ball ${index + 1}`}</strong>
+                        <p>{ball.description || ''}</p>
+                      </div>
+                      <small>{ball.over}</small>
+                    </div>
+                  ))
+                ) : (
+                  <p>No ball history available yet. Waiting for ball records...</p>
+                )}
+
+                <small>Ball history automatically refreshes every 3 seconds.</small>
               </div>
             )}
 
