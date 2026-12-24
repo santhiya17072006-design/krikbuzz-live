@@ -1,16 +1,71 @@
-# React + Vite
+# 🏏 KRiKBUZZ – AI Powered Live Cricket Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Every ball. Every moment.**
 
-Currently, two official plugins are available:
+KRiKBUZZ is a full-stack cricket web application that provides a simulated live cricket experience with AI-powered match assistance, fan chat, match predictions and leaderboard.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🌐 Live Demo
 
-## React Compiler
+[Open KRiKBUZZ](https://krikbuzz-live-app.vercel.app/)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## ✨ Features
 
-## Expanding the ESLint configuration
+- Live cricket score and ball-by-ball updates
+- User Signup and Login authentication
+- Fan Chat with real-time updates
+- Match winner predictions
+- Dynamic leaderboard and points system
+- AI-powered cricket match assistant
+- Match history and results
+- Responsive web interface
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 🛠️ Technologies Used
+
+**Frontend:** React.js, Vite, JavaScript, CSS
+
+**Backend:** Node.js, Express.js
+
+**Database:** SQLite
+
+**AI:** Google Gemini API
+
+**Real-time Communication:** WebSocket
+
+**Deployment:** Vercel and Render
+
+## 🚀 Run Locally
+
+Clone the repository:
+
+```bash
+git clone https://github.com/santhiya17072006-design/krikbuzz-live.git
+cd krikbuzz-live
+npm install
+```
+
+Start the frontend:
+
+```bash
+npm run dev
+```
+
+Start the backend in another terminal:
+
+```bash
+npm run server
+```
+
+Configure the required environment variables locally. Never commit secret keys.
+
+## 🎯 Project Purpose
+
+Built as a full-stack developer project for the AccioJob India AI Open Build Round.
+
+**Note:** Live cricket scores are simulated demo data, not an official live cricket feed.
+
+## 👩‍💻 Developer
+
+**Sandhiya R**
+
+GitHub: [santhiya17072006-design](https://github.com/santhiya17072006-design)
+
