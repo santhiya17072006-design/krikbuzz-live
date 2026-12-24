@@ -1,3 +1,4 @@
+
 {
   "name": "krikbuzz-live",
   "private": true,
@@ -5,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "node server/server.cjs",
+    "start": "node server/server.cjs",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
