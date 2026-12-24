@@ -11,19 +11,66 @@ const { WebSocketServer } = require('ws');
 const { DatabaseSync } = require('node:sqlite');
 
 if (!process.env.JWT_SECRET) {
-  throw new Error('JWT_SECRET is missing in .env file.');
+  throw new Error('JWT_SECRET is missing. Configure it in the hosting environment.');
 }
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
-app.use(cors());
+// =====================================
+// ENVIRONMENT CONFIGURATION
+// =====================================
+
+const PORT = Number(process.env.PORT) || 5000;
+
+const FRONTEND_URLS = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map(url => url.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+
+app.use(cors({
+  origin(origin, callback) {
+    // Allow requests without an Origin header, such as local health checks.
+    if (!origin) {
+      return callback(null, true);
+    }
+
+    // Allow all origins during local development if FRONTEND_URL is not set.
+    if (FRONTEND_URLS.length === 0) {
+      return callback(null, true);
+    }
+
+    const normalizedOrigin = origin.replace(/\/$/, '');
+
+    if (FRONTEND_URLS.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error('Origin not allowed by CORS.'));
+  }
+}));
+
 app.use(express.json({ limit: '1mb' }));
 
-const db = new DatabaseSync(
-  path.join(__dirname, '..', 'krikbuzz.db')
-);
+// =====================================
+// SQLITE DATABASE
+// =====================================
+
+// On Render, set DATABASE_PATH to /var/data/krikbuzz.db
+// Locally, the existing project-root database is used.
+
+const DATABASE_PATH = process.env.DATABASE_PATH
+  ? path.resolve(process.env.DATABASE_PATH)
+  : path.join(__dirname, '..', 'krikbuzz.db');
+
+const db = new DatabaseSync(DATABASE_PATH);
+
+console.log(`SQLite database location: ${DATABASE_PATH}`);
+
+// =====================================
+// GEMINI AND AUTH CONFIGURATION
+// =====================================
 
 const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -497,13 +544,20 @@ function finishMatch(winner) {
 }
 
 // =====================================
-// HOME
+// HOME / HEALTH CHECK
 // =====================================
 
 app.get('/', (req, res) => {
   res.json({
     message: 'KRiKBUZZ Backend is running!',
     status: 'success'
+  });
+});
+
+app.get('/health', (req, res) => {
+  res.json({
+    success: true,
+    status: 'healthy'
   });
 });
 
@@ -574,7 +628,7 @@ app.post('/api/ask', async (req, res) => {
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
         success: false,
-        message: 'Gemini API key is missing. Check your .env file.'
+        message: 'Gemini API key is missing. Configure it in the hosting environment.'
       });
     }
 
@@ -1037,13 +1091,28 @@ setInterval(() => {
 }, 3000);
 
 // =====================================
+// ERROR HANDLER
+// =====================================
+
+app.use((error, req, res, next) => {
+  console.error('Server error:', error.message);
+
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  res.status(500).json({
+    success: false,
+    message: 'An unexpected server error occurred.'
+  });
+});
+
+// =====================================
 // START SERVER
 // =====================================
 
-const PORT = 5000;
-
-server.listen(PORT, () => {
-  console.log(`KRiKBUZZ backend running at http://localhost:${PORT}`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`KRiKBUZZ backend running on port ${PORT}`);
   console.log('SQLite users, predictions, chat and match history are ready.');
   console.log(`Current match ID: ${match.id}`);
   console.log(`Gemini primary model: ${GEMINI_MODELS[0]}`);
@@ -1057,4 +1126,3 @@ server.listen(PORT, () => {
 
   console.log('JWT authentication is enabled.');
 });
-  
